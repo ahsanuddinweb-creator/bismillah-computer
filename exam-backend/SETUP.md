@@ -18,6 +18,8 @@ Free Google Apps Script + private Google Sheets starter backend. **Not live unti
 - Server-side answer checking and scoring; answer keys are never returned to students.
 - Passing creates a unique Certificate ID. The student receives a message to collect the original certificate from Bismillah Computer.
 - Admin-only course/exam/question creation and results list.
+- Exam activation checks that at least one valid question exists and that the pass mark does not exceed the total question marks.
+- Exam duration, pass marks and question marks are validated before saving.
 
 ## Not yet ready for public launch
 - This backend is not yet connected to the public exam page.

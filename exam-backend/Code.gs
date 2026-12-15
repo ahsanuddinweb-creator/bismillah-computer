@@ -60,7 +60,7 @@ function setupManualResultSheets(){
 function manualTab(n){const id=PropertiesService.getScriptProperties().getProperty(CFG.SID);if(!id)throw Error('আগে setupExamSystem চালান');const s=SpreadsheetApp.openById(id).getSheetByName(n);if(!s)throw Error('আগে setupManualResultSheets চালান');return s;}
 function manualRegister(r){
  const name=clean(r.name,100),father=clean(r.fatherName,100),phone=clean(r.phone,20),course=clean(r.course,120);
- if(!name||!phone||phone.replace(/\\D/g,'').length<8||!course)return{success:false,message:'নাম, মোবাইল নম্বর ও কোর্সের নাম সঠিকভাবে দিন।'};
+ if(!name||!phone||phone.replace(/\D/g,'').length<8||!course)return{success:false,message:'নাম, মোবাইল নম্বর ও কোর্সের নাম সঠিকভাবে দিন।'};
  const lock=LockService.getScriptLock();lock.waitLock(10000);
  try{const s=manualTab('ManualStudents'),all=rows(s);if(all.some(x=>String(x.Phone)===phone&&String(x.Course).toLowerCase()===course.toLowerCase()))return{success:false,message:'এই মোবাইল নম্বরে এই কোর্সে রেজিস্ট্রেশন আছে।'};const year=new Date().getFullYear(),roll='BC-'+year+'-'+String(s.getLastRow()).padStart(4,'0');s.appendRow([roll,name,father,phone,course,new Date()]);return{success:true,roll:roll,name:name,course:course,message:'রেজিস্ট্রেশন সম্পন্ন হয়েছে। রোল নম্বরটি সংরক্ষণ করুন।'};}finally{lock.releaseLock();}
 }
@@ -76,7 +76,7 @@ function manualSaveResult(r){
  if(!st)return{success:false,message:'রোল নম্বর পাওয়া যায়নি।'};
  if(!course||!Number.isFinite(obt)||!Number.isFinite(total)||!Number.isFinite(pass)||!Number.isInteger(obt)||!Number.isInteger(total)||!Number.isInteger(pass)||total<1||obt<0||obt>total||pass<0||pass>total)return{success:false,message:'প্রাপ্ত নম্বর, পূর্ণমান ও পাস নম্বর যাচাই করুন।'};
  const status=obt>=pass?'Pass':'Fail',grade=gradeFor(obt,total),s=manualTab('ManualResults'),all=rows(s);let row=all.find(x=>String(x.Roll).toUpperCase()===roll&&String(x.Course).toLowerCase()===course.toLowerCase()),cert='';
- if(status==='Pass')cert=row&&row.CertificateID?row.CertificateID:'BC-'+new Date().getFullYear()+'-'+uid();
+ if(status==='Pass')cert=row&&row.CertificateID?row.CertificateID:'BC-'+new Date().getFullYear()+'-'+uid();else if(row&&row.CertificateID){const cs=manualTab('ManualCertificates'),oldCert=rows(cs).find(x=>x.CertificateID===row.CertificateID);if(oldCert){const ci=rows(cs).indexOf(oldCert)+2;cs.getRange(ci,6).setValue('Revoked');}}
  const values=[roll,course,obt,total,pass,grade,status,clean(r.examDate,20)||Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd'),cert,new Date()];
  if(row)s.getRange(all.indexOf(row)+2,1,1,values.length).setValues([values]);else s.appendRow(values);
  if(cert){const cs=manualTab('ManualCertificates'),existing=rows(cs).find(x=>x.CertificateID===cert);if(!existing)cs.appendRow([cert,roll,st.Name,course,new Date(),'Valid']);}

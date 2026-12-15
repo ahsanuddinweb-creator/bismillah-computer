@@ -74,6 +74,7 @@ function manualSaveResult(r){
  if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};
  const roll=clean(r.roll,30).toUpperCase(),course=clean(r.course,120),obt=Number(r.obtained),total=Number(r.total),pass=Number(r.passMarks),st=rows(manualTab('ManualStudents')).find(x=>String(x.Roll).toUpperCase()===roll);
  if(!st)return{success:false,message:'রোল নম্বর পাওয়া যায়নি।'};
+ if(course.toLowerCase()!==String(st.Course).toLowerCase())return{success:false,message:'এই রোলের রেজিস্টার্ড কোর্সের নামের সঙ্গে মিল নেই।'};
  if(!course||!Number.isFinite(obt)||!Number.isFinite(total)||!Number.isFinite(pass)||!Number.isInteger(obt)||!Number.isInteger(total)||!Number.isInteger(pass)||total<1||obt<0||obt>total||pass<0||pass>total)return{success:false,message:'প্রাপ্ত নম্বর, পূর্ণমান ও পাস নম্বর যাচাই করুন।'};
  const status=obt>=pass?'Pass':'Fail',grade=gradeFor(obt,total),s=manualTab('ManualResults'),all=rows(s);let row=all.find(x=>String(x.Roll).toUpperCase()===roll&&String(x.Course).toLowerCase()===course.toLowerCase()),cert='';
  if(status==='Pass')cert=row&&row.CertificateID?row.CertificateID:'BC-'+new Date().getFullYear()+'-'+uid();else if(row&&row.CertificateID){const cs=manualTab('ManualCertificates'),oldCert=rows(cs).find(x=>x.CertificateID===row.CertificateID);if(oldCert){const ci=rows(cs).indexOf(oldCert)+2;cs.getRange(ci,6).setValue('Revoked');}}

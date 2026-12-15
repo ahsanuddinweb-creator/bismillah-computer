@@ -18,7 +18,7 @@ Free Google Apps Script + private Google Sheets. This version is for in-person e
 4. Run setupExamSystem() once and approve Google permissions.
 5. Run setupManualResultSheets() once. It creates ManualStudents, ManualResults and ManualCertificates tabs.
 6. Copy the one-time PRIVATE ADMIN KEY from the execution log and keep it secret. Never put it in HTML or GitHub.
-7. Deploy as Web App: Execute as Me; Who has access: Anyone. Keep the generated Google Sheet private.
+7. Deploy as Web App: Execute as Me; Who has access: Anyone. Keep the generated Google Sheet private.\n8. In exam/index.html, replace PASTE_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE with the Web App URL, then deploy the Preview. Never put the Admin Key in the HTML.
 
 ## API actions
 - manualRegister: public registration; fields name, fatherName, phone, course. Returns a generated roll.

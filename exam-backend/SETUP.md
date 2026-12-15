@@ -1,30 +1,37 @@
-# Bismillah Computer Online Exam Backend
+# Bismillah Computer — Manual Exam & Result System
 
-Free Google Apps Script + private Google Sheets starter backend. **Not live until the owner configures and deploys it.**
+Free Google Apps Script + private Google Sheets. This version is for in-person exams and manual mark entry, not online MCQ exams.
 
-## Owner setup
+## Workflow
+1. Student registers with name, father's name (optional), mobile number and course.
+2. The system creates a unique roll such as BC-2026-0001.
+3. Bismillah Computer conducts the written/practical/viva exam in person.
+4. Admin enters the roll, sees the matching student and enters obtained marks, total marks, pass marks and exam date.
+5. The system calculates grade and Pass/Fail. A passing result gets a Certificate ID.
+6. Student enters the roll on the result lookup page to view name, course, marks, grade, result and Certificate ID.
+7. Certificate ID verification shows certificate details only. The original paper certificate is collected from Bismillah Computer; no student PDF download or online printing.
+
+## One-time setup
 1. Sign in to the Bismillah Computer Google account and open https://script.google.com/.
-2. Create a standalone project named **Bismillah Computer Exam API**.
-3. Copy `Code.gs` from this folder into the Apps Script editor and save.
-4. Run `setupExamSystem()` once and approve permissions.
-5. In the execution log, copy the one-time **PRIVATE ADMIN KEY** and keep it confidential. Never put it in HTML, GitHub, or a public sheet.
-6. Deploy → New deployment → Web app. Choose **Execute as: Me** and **Who has access: Anyone**. Copy the Web App URL.
-7. Keep the generated spreadsheet private.
+2. Create a standalone project named Bismillah Computer Exam API.
+3. Copy the complete Code.gs into the Apps Script editor and save.
+4. Run setupExamSystem() once and approve Google permissions.
+5. Run setupManualResultSheets() once. It creates ManualStudents, ManualResults and ManualCertificates tabs.
+6. Copy the one-time PRIVATE ADMIN KEY from the execution log and keep it secret. Never put it in HTML or GitHub.
+7. Deploy as Web App: Execute as Me; Who has access: Anyone. Keep the generated Google Sheet private.
 
-## Included
-- Private sheets for students, courses, exams, questions, attempts, answers and certificates.
-- Student registration (Pending), admin approval via Apps Script function `adminSetStudentStatus(studentID, 'Active')`, and login.
-- Salted password hashes and expiring session tokens.
-- Server-side answer checking and scoring; answer keys are never returned to students.
-- Passing creates a unique Certificate ID. The student receives a message to collect the original certificate from Bismillah Computer.
-- Admin-only course/exam/question creation and results list.
-- Exam activation checks that at least one valid question exists and that the pass mark does not exceed the total question marks.
-- Exam duration, pass marks and question marks are validated before saving.
+## API actions
+- manualRegister: public registration; fields name, fatherName, phone, course. Returns a generated roll.
+- manualLookup: public roll lookup; field roll. Returns student name/course and published result rows.
+- adminLogin: existing admin key login; returns short-lived admin token.
+- manualSaveResult: admin only; fields adminToken, roll, course, obtained, total, passMarks, optional examDate.
+- manualAdminStudents and manualAdminResults: admin-only lists.
+- manualVerifyCertificate: certificate lookup by certificateID.
 
-## Not yet ready for public launch
-- This backend is not yet connected to the public exam page.
-- Cross-origin requests and each endpoint must be tested against the deployed Web App URL.
-- Admin dashboard UI, account recovery, attempt limits, stronger abuse prevention, and privacy/retention notice are still needed.
-- Google Apps Script/Sheets have quotas and concurrency limits; use only for a small pilot.
-- Exam certificates are not automatically written into the existing certificate-verification Sheet/API. That integration must be implemented and tested separately before claiming new IDs verify.
-- Do not expose the staff certificate maker to students. Students can only view results/Certificate ID; original certificate pickup is in person.
+## Important
+- This is a backend foundation. Public registration/result forms and protected admin panel still need to be connected to the deployed Apps Script URL and tested.
+- Roll-only lookup means anyone who knows a roll can see that student's published name and result. Give each student their roll privately and avoid publishing a roll list.
+- Do not share your Google password or admin key. Keep the Sheet private.
+- Google Apps Script/Sheets have free quotas and concurrency limits; suitable for a small pilot, not guaranteed unlimited service.
+- New manual certificates are stored in this new database. They are not yet connected to the separate legacy certificate verification spreadsheet/API unless that integration is explicitly added and tested.
+- No production deployment or merge is included in this change.

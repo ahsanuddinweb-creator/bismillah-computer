@@ -23,7 +23,7 @@ function setupExamSystem(){
 function doGet(){return out({success:true,service:'Bismillah Computer Exam API',version:'0.1'});}
 function doPost(e){try{const raw=e.postData.contents||'{}';if(raw.length>40000)return out({success:false,message:'Request too large'});const r=JSON.parse(raw);return out(dispatch(r));}catch(x){return out({success:false,message:'Request could not be processed'});}}
 function dispatch(r){switch(r.action){
- case'register':return register(r);case'login':return login(r);case'courses':return courses();case'exams':return exams(r);case'start':return start(r);case'submit':return submit(r);case'results':return results(r);case'adminLogin':return adminLogin(r);case'adminCourse':return adminCourse(r);case'adminExam':return adminExam(r);case'adminQuestion':return adminQuestion(r);case'adminResults':return adminResults(r);default:return{success:false,message:'Unknown action'};}}
+ case'register':return register(r);case'login':return login(r);case'courses':return courses();case'exams':return exams(r);case'start':return start(r);case'submit':return submit(r);case'results':return results(r);case'adminLogin':return adminLogin(r);case'adminCourse':return adminCourse(r);case'adminExam':return adminExam(r);case'adminQuestion':return adminQuestion(r);case'adminResults':return adminResults(r);case'manualRegister':return manualRegister(r);case'manualLookup':return manualLookup(r);case'manualSaveResult':return manualSaveResult(r);case'manualAdminStudents':return manualAdminStudents(r);case'manualAdminResults':return manualAdminResults(r);case'manualVerifyCertificate':return manualVerifyCertificate(r);default:return{success:false,message:'Unknown action'};}}
 function register(r){const name=clean(r.name,100),email=clean(r.email,150).toLowerCase(),pw=String(r.password||'');if(!name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||pw.length<10)return{success:false,message:'নাম, সঠিক ইমেইল ও কমপক্ষে ১০ অক্ষরের পাসওয়ার্ড দিন।'};const s=tab('Students'),a=rows(s);if(a.some(x=>x.Email===email))return{success:false,message:'এই ইমেইলে অ্যাকাউন্ট আছে।'};const salt=Utilities.getUuid();s.appendRow(['STU-'+uid(),name,email,clean(r.phone,25),digest(pw,salt),salt,'Pending',new Date()]);return{success:true,message:'রেজিস্ট্রেশন জমা হয়েছে। অনুমোদনের পর লগইন করতে পারবেন।'};}
 function login(r){const email=clean(r.email,150).toLowerCase(),u=rows(tab('Students')).find(x=>x.Email===email);if(!u||u.Hash!==digest(String(r.password||''),u.Salt)||u.Status!=='Active')return{success:false,message:'তথ্য সঠিক নয় অথবা অ্যাকাউন্ট অনুমোদিত হয়নি।'};const t=token('student',u.StudentID);return{success:true,token:t,student:{id:u.StudentID,name:u.Name}};}
 function courses(){return{success:true,courses:rows(tab('Courses')).filter(x=>String(x.Active)==='TRUE').map(x=>({id:x.CourseID,name:x.Name,description:x.Description}))};}
@@ -49,3 +49,43 @@ function uid(){return Utilities.getUuid().replace(/-/g,'').slice(0,10).toUpperCa
 function equal(a,b){if(a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0;}
 function gradeFor(s,t){const p=t?s/t*100:0;return p>=80?'A+':p>=70?'A':p>=60?'A-':p>=50?'B':p>=40?'C':'F';}
 function out(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
+
+// ===== Manual examination, roll and result workflow =====
+function setupManualResultSheets(){
+ const ss=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty(CFG.SID));
+ const defs={ManualStudents:['Roll','Name','FatherName','Phone','Course','RegisteredAt'],ManualResults:['Roll','Course','Obtained','Total','PassMarks','Grade','Status','ExamDate','CertificateID','UpdatedAt'],ManualCertificates:['CertificateID','Roll','StudentName','Course','IssueDate','Status']};
+ Object.keys(defs).forEach(n=>{let s=ss.getSheetByName(n);if(!s)s=ss.insertSheet(n);if(!s.getLastRow()){s.appendRow(defs[n]);s.setFrozenRows(1);}});
+ return ss.getUrl();
+}
+function manualTab(n){const id=PropertiesService.getScriptProperties().getProperty(CFG.SID);if(!id)throw Error('আগে setupExamSystem চালান');const s=SpreadsheetApp.openById(id).getSheetByName(n);if(!s)throw Error('আগে setupManualResultSheets চালান');return s;}
+function manualRegister(r){
+ const name=clean(r.name,100),father=clean(r.fatherName,100),phone=clean(r.phone,20),course=clean(r.course,120);
+ if(!name||!phone||phone.replace(/\\D/g,'').length<8||!course)return{success:false,message:'নাম, মোবাইল নম্বর ও কোর্সের নাম সঠিকভাবে দিন।'};
+ const lock=LockService.getScriptLock();lock.waitLock(10000);
+ try{const s=manualTab('ManualStudents'),all=rows(s);if(all.some(x=>String(x.Phone)===phone&&String(x.Course).toLowerCase()===course.toLowerCase()))return{success:false,message:'এই মোবাইল নম্বরে এই কোর্সে রেজিস্ট্রেশন আছে।'};const year=new Date().getFullYear(),roll='BC-'+year+'-'+String(s.getLastRow()).padStart(4,'0');s.appendRow([roll,name,father,phone,course,new Date()]);return{success:true,roll:roll,name:name,course:course,message:'রেজিস্ট্রেশন সম্পন্ন হয়েছে। রোল নম্বরটি সংরক্ষণ করুন।'};}finally{lock.releaseLock();}
+}
+function manualLookup(r){
+ const roll=clean(r.roll,30).toUpperCase();if(!roll)return{success:false,message:'রোল নম্বর দিন।'};
+ const st=rows(manualTab('ManualStudents')).find(x=>String(x.Roll).toUpperCase()===roll);if(!st)return{success:false,message:'এই রোল নম্বরে শিক্ষার্থী পাওয়া যায়নি।'};
+ const results=rows(manualTab('ManualResults')).filter(x=>String(x.Roll).toUpperCase()===roll).map(x=>({course:x.Course,obtained:Number(x.Obtained),total:Number(x.Total),grade:x.Grade,status:x.Status,examDate:x.ExamDate,certificateID:x.CertificateID||''}));
+ return{success:true,student:{roll:st.Roll,name:st.Name,course:st.Course},results:results};
+}
+function manualSaveResult(r){
+ if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};
+ const roll=clean(r.roll,30).toUpperCase(),course=clean(r.course,120),obt=Number(r.obtained),total=Number(r.total),pass=Number(r.passMarks),st=rows(manualTab('ManualStudents')).find(x=>String(x.Roll).toUpperCase()===roll);
+ if(!st)return{success:false,message:'রোল নম্বর পাওয়া যায়নি।'};
+ if(!course||!Number.isFinite(obt)||!Number.isFinite(total)||!Number.isFinite(pass)||!Number.isInteger(obt)||!Number.isInteger(total)||!Number.isInteger(pass)||total<1||obt<0||obt>total||pass<0||pass>total)return{success:false,message:'প্রাপ্ত নম্বর, পূর্ণমান ও পাস নম্বর যাচাই করুন।'};
+ const status=obt>=pass?'Pass':'Fail',grade=gradeFor(obt,total),s=manualTab('ManualResults'),all=rows(s);let row=all.find(x=>String(x.Roll).toUpperCase()===roll&&String(x.Course).toLowerCase()===course.toLowerCase()),cert='';
+ if(status==='Pass')cert=row&&row.CertificateID?row.CertificateID:'BC-'+new Date().getFullYear()+'-'+uid();
+ const values=[roll,course,obt,total,pass,grade,status,clean(r.examDate,20)||Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd'),cert,new Date()];
+ if(row)s.getRange(all.indexOf(row)+2,1,1,values.length).setValues([values]);else s.appendRow(values);
+ if(cert){const cs=manualTab('ManualCertificates'),existing=rows(cs).find(x=>x.CertificateID===cert);if(!existing)cs.appendRow([cert,roll,st.Name,course,new Date(),'Valid']);}
+ return{success:true,result:{roll:roll,name:st.Name,course:course,obtained:obt,total:total,grade:grade,status:status,certificateID:cert,message:status==='Pass'?'মূল সার্টিফিকেট Bismillah Computer থেকে সংগ্রহ করুন।':''}};
+}
+function manualAdminStudents(r){if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};return{success:true,students:rows(manualTab('ManualStudents')).map(x=>({roll:x.Roll,name:x.Name,fatherName:x.FatherName,phone:x.Phone,course:x.Course,registeredAt:x.RegisteredAt}))};}
+function manualAdminResults(r){if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};return{success:true,results:rows(manualTab('ManualResults'))};}
+function manualVerifyCertificate(r){
+ const id=clean(r.certificateID,60).toUpperCase(),c=rows(manualTab('ManualCertificates')).find(x=>String(x.CertificateID).toUpperCase()===id);
+ if(!c)return{success:false,verified:false,message:'সনদটি পাওয়া যায়নি।'};
+ return{success:true,verified:String(c.Status)==='Valid',certificate:{certificateID:c.CertificateID,studentName:c.StudentName,roll:c.Roll,courseName:c.Course,issueDate:c.IssueDate,status:c.Status,notice:'মূল সার্টিফিকেট Bismillah Computer থেকে সংগ্রহ করতে হবে।'}};
+}

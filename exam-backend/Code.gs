@@ -73,7 +73,7 @@ function manualLookup(r){
  const roll=clean(r.roll,30).toUpperCase();if(!roll)return{success:false,message:'রোল নম্বর দিন।'};
  const st=rows(manualTab('ManualStudents')).find(x=>String(x.Roll).toUpperCase()===roll);if(!st)return{success:false,message:'এই রোল নম্বরে শিক্ষার্থী পাওয়া যায়নি।'};
  const results=rows(manualTab('ManualResults')).filter(x=>String(x.Roll).toUpperCase()===roll).map(x=>({course:x.Course,obtained:Number(x.Obtained),total:Number(x.Total),grade:x.Grade,status:x.Status,examDate:x.ExamDate,certificateID:x.CertificateID||''}));
- return{success:true,student:{roll:st.Roll,name:st.Name,course:st.Course},results:results};
+ return{success:true,student:{roll:st.Roll,name:st.Name,fatherName:st.FatherName||'',course:st.Course},results:results};
 }
 function manualSaveResult(r){
  if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};
@@ -86,7 +86,7 @@ function manualSaveResult(r){
  const values=[roll,course,obt,total,pass,grade,status,clean(r.examDate,20)||Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd'),cert,new Date()];
  if(row)s.getRange(all.indexOf(row)+2,1,1,values.length).setValues([values]);else s.appendRow(values);
  if(cert){const cs=manualTab('ManualCertificates'),existing=rows(cs).find(x=>x.CertificateID===cert);if(!existing)cs.appendRow([cert,roll,st.Name,course,new Date(),'Valid']);}
- return{success:true,result:{roll:roll,name:st.Name,course:course,obtained:obt,total:total,grade:grade,status:status,certificateID:cert,message:status==='Pass'?'মূল সার্টিফিকেট Bismillah Computer থেকে সংগ্রহ করুন।':''}};
+ return{success:true,result:{roll:roll,name:st.Name,fatherName:st.FatherName||'',course:course,obtained:obt,total:total,grade:grade,status:status,examDate:values[7],certificateID:cert,message:status==='Pass'?'মূল সার্টিফিকেট Bismillah Computer থেকে সংগ্রহ করুন।':''}};
 }
 function manualAdminStudents(r){if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};return{success:true,students:rows(manualTab('ManualStudents')).map(x=>({roll:x.Roll,name:x.Name,fatherName:x.FatherName,phone:x.Phone,course:x.Course,registeredAt:x.RegisteredAt}))};}
 function manualAdminResults(r){if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};return{success:true,results:rows(manualTab('ManualResults'))};}

@@ -20,7 +20,11 @@ function setupExamSystem(){
  if(!p.getProperty(CFG.KEY)){const k=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'');p.setProperty(CFG.KEY,k);Logger.log('ONE-TIME PRIVATE ADMIN KEY: '+k);}
  Logger.log('Private database: '+ss.getUrl());return ss.getUrl();
 }
-function doGet(){return out({success:true,service:'Bismillah Computer Exam API',version:'0.1'});}
+function doGet(e){
+ const p=e&&e.parameter?e.parameter:{};
+ if(String(p.action||'')==='verify')return out(publicVerifyCertificate(p.id||''));
+ return out({success:true,service:'Bismillah Computer Exam API',version:'0.2'});
+}
 function doPost(e){try{const raw=e.postData.contents||'{}';if(raw.length>40000)return out({success:false,message:'Request too large'});const r=JSON.parse(raw);return out(dispatch(r));}catch(x){return out({success:false,message:'Request could not be processed'});}}
 function dispatch(r){switch(r.action){
  case'register':return register(r);case'login':return login(r);case'courses':return courses();case'exams':return exams(r);case'start':return start(r);case'submit':return submit(r);case'results':return results(r);case'adminLogin':return adminLogin(r);case'adminCourse':return adminCourse(r);case'adminExam':return adminExam(r);case'adminQuestion':return adminQuestion(r);case'adminResults':return adminResults(r);case'manualRegister':return manualRegister(r);case'manualLookup':return manualLookup(r);case'manualSaveResult':return manualSaveResult(r);case'manualAdminStudents':return manualAdminStudents(r);case'manualAdminResults':return manualAdminResults(r);case'manualVerifyCertificate':return manualVerifyCertificate(r);default:return{success:false,message:'Unknown action'};}}
@@ -85,6 +89,28 @@ function manualSaveResult(r){
 }
 function manualAdminStudents(r){if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};return{success:true,students:rows(manualTab('ManualStudents')).map(x=>({roll:x.Roll,name:x.Name,fatherName:x.FatherName,phone:x.Phone,course:x.Course,registeredAt:x.RegisteredAt}))};}
 function manualAdminResults(r){if(!isAdmin(r.adminToken))return{success:false,message:'অ্যাডমিন অনুমতি প্রয়োজন।'};return{success:true,results:rows(manualTab('ManualResults'))};}
+function publicVerifyCertificate(rawID){
+ const id=clean(rawID,60).toUpperCase();
+ if(!id)return{success:false,verified:false,message:'Certificate ID দিন।'};
+ try{
+  const manual=rows(manualTab('ManualCertificates')).find(x=>String(x.CertificateID).toUpperCase()===id);
+  if(manual)return{success:true,verified:String(manual.Status).toLowerCase()==='valid',certificate:{certificateID:manual.CertificateID,studentName:manual.StudentName,roll:manual.Roll,courseName:manual.Course,issueDate:dateText(manual.IssueDate),status:manual.Status}};
+ }catch(err){}
+ try{
+  const cert=rows(tab('Certificates')).find(x=>String(x.CertificateID).toUpperCase()===id);
+  if(cert){
+   const attempt=rows(tab('Attempts')).find(x=>x.AttemptID===cert.AttemptID)||{};
+   const stu=rows(tab('Students')).find(x=>x.StudentID===cert.StudentID)||{};
+   const exam=rows(tab('Exams')).find(x=>x.ExamID===cert.ExamID)||{};
+   return{success:true,verified:String(cert.Status).toLowerCase()==='valid',certificate:{certificateID:cert.CertificateID,studentName:stu.Name||'',roll:'',courseName:exam.Title||'',issueDate:dateText(cert.IssuedAt),grade:attempt.Grade||'',status:cert.Status}};
+  }
+ }catch(err){}
+ return{success:false,verified:false,message:'সনদটি পাওয়া যায়নি।'};
+}
+function dateText(v){
+ if(v instanceof Date)return Utilities.formatDate(v,Session.getScriptTimeZone(),'dd/MM/yyyy');
+ return clean(v,40);
+}
 function manualVerifyCertificate(r){
  const id=clean(r.certificateID,60).toUpperCase(),c=rows(manualTab('ManualCertificates')).find(x=>String(x.CertificateID).toUpperCase()===id);
  if(!c)return{success:false,verified:false,message:'সনদটি পাওয়া যায়নি।'};
